@@ -30,7 +30,7 @@ def train_and_validate_model(model, inputs, device,\
     training_losses = []
     
     val_metrics = {}
-    for metric_fn 
+    #for metric_fn 
 
 
     optimizer = optim.Adam(model.parameters(), lr=0.001)
