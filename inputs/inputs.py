@@ -1,6 +1,6 @@
 import torch
-from ..data import BirdPartDatasetCollection
-from ..model import BirdPartLocalizationModel
+from data import BirdPartDatasetCollection
+from model import BirdPartLocalizationModel
 from typing import TypedDict, Callable, List, Optional
 
 # loss_fns is a list of these callable functions

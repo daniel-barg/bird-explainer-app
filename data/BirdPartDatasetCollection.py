@@ -5,18 +5,18 @@ from torch.utils.data import DataLoader
 from .BirdPartDataset import BirdPartDataset
 
 class BirdPartDatasetCollection:
-    def __init__(self, train_images, test_images, \
+    def __init__(self, train_images, test_images, dataset_path,\
     train_size = 1000, val_size = 200, test_size = 1000, \
-    batch_size = 8, num_workers = 4, dataset_path = 'bird_explainer_app/data/'):
+    batch_size = 8, num_workers = 4):
         #train_images = [dataset_path + image_path for image_path in train_images]
         #test_images = [dataset_path + image_path for image_path in test_images]
         
         
         random.shuffle(train_images)
         random.shuffle(test_images)
-        self.train_dataset = BirdPartDataset(images = train_images[0:train_size], take_random_sample = False)
-        self.val_dataset = BirdPartDataset(images = train_images[train_size:], sample_size = val_size) 
-        self.test_dataset = BirdPartDataset(images = test_images, sample_size = test_size)
+        self.train_dataset = BirdPartDataset(images = train_images[0:train_size], take_random_sample = False, dataset_path = dataset_path)
+        self.val_dataset = BirdPartDataset(images = train_images[train_size:], sample_size = val_size, dataset_path = dataset_path) 
+        self.test_dataset = BirdPartDataset(images = test_images, sample_size = test_size, dataset_path = dataset_path)
 
         self.batch_size = batch_size
 

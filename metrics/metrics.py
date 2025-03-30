@@ -1,7 +1,7 @@
 import torch
 import numpy as np
 import torch.nn.functional as F
-from ..inputs import Inputs
+from inputs import Inputs
 
 from scipy.spatial import Voronoi
 from shapely.geometry import Polygon
@@ -13,7 +13,7 @@ from sklearn.metrics import precision_score, recall_score, f1_score
 #     union = (pred_voronoi | true_voronoi).sum(dim=(0, 1))  # Element-wise OR
 #     return (intersection / (union + 1e-6)).mean()  # Avoid division by zero
 
-def evaluate_batch(inputs: Inputs):
+def validate_batch(inputs: Inputs):
     val_metrics = {}
     for i, metric_fn in enumerate(inputs['metrics']):
         metric_result = metric_fn(inputs)

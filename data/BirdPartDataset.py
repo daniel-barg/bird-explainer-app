@@ -12,7 +12,7 @@ import os
 
 # Custom Dataset Class
 class BirdPartDataset(Dataset):
-    def __init__(self, images,image_folder = 'images/', dataset_path = 'bird_explainer_app/data/', transform=True, take_random_sample = True, sample_size = 1000, sample_weighted_by_class = False, img_size = 224):
+    def __init__(self, images, dataset_path, image_folder = 'images/', transform=True, take_random_sample = True, sample_size = 1000, sample_weighted_by_class = False, img_size = 224):
         self.image_folder = image_folder
         self.transform = transform
         self.img_size = img_size

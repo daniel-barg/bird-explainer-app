@@ -2,7 +2,7 @@ import torch
 import torch.nn.functional as F
 import ot  # Python Optimal Transport (pip install POT)
 
-from ..inputs import Inputs
+from inputs import Inputs
 
 # Each loss function takes Inputs and returns a torch.Tensor (the loss value)
 
@@ -31,7 +31,7 @@ def combined_loss(inputs: Inputs):
         #losses.append(component_loss)
         #print(f'{loss_fn.__name__}: {component_loss}')
         total_loss += weight * component_loss
-        losses.append(weight * component_loss)
+        losses[loss_fn.__name__] = weight * component_loss
 
     return total_loss, losses
 

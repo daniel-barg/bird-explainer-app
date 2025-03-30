@@ -1,7 +1,7 @@
 import torch
 import torch.optim as optim
-from ..losses import combined_loss
-from ..metrics import evaluate_batch
+from losses import combined_loss
+from metrics import validate_batch
 
 class EarlyStopper:
     def __init__(self, patience=1, min_delta=0):
@@ -59,10 +59,10 @@ def train_and_validate_model(model, inputs, device,\
 
         model.eval()
         with torch.no_grad():
-          for images, targets, visibility_mask in data.val_dataloader:
+          for images, targets, visibility_mask in data.val_loader:
             images, inputs['true_coords'], inputs['true_visibility'] = images.to(device), targets.to(device), visibility_mask.to(device)
             
-            val_metrics = evaluate_batch(model, data.val_loader, inputs['metrics'])
+            val_metrics = validate_batch(model, data.val_loader, inputs['metrics'])
             # for images, targets, visibility_mask in inputs['val_dataloader']:
             #     images, targets, visibility_mask = images.to(device), targets.to(device), visibility_mask.to(device)
             #     pred_coords, pred_visibility = model(images)  # Get predictions

@@ -1,5 +1,5 @@
 import torch
-from ..inputs import Inputs
+from inputs import Inputs
 
 # def model_mse_error(model, dataset_loader, device):
 #     model.eval()
