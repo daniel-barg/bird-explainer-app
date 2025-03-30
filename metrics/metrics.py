@@ -30,8 +30,8 @@ def average_point_distance(inputs: Inputs):
     return torch.norm(visible_true - visible_pred).mean().item()
 
 def visibility_metrics(inputs: Inputs):
-    y_true = inputs['true_visibility'].squeeze(0).cpu().numpy()
-    y_pred = (torch.sigmoid(inputs['pred_visibility']) > 0.5).squeeze(0).int().cpu().numpy()  # Apply sigmoid for probabilities
+    y_true = inputs['true_visibility'].flatten().cpu().numpy()
+    y_pred = (torch.sigmoid(inputs['pred_visibility']) > 0.5).flatten().int().cpu().numpy()  # Apply sigmoid for probabilities
     print(y_true, y_pred)
     precision = precision_score(y_true, y_pred)
     recall = recall_score(y_true, y_pred)

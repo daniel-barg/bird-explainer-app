@@ -31,7 +31,7 @@ def combined_loss(inputs: Inputs):
         #losses.append(component_loss)
         #print(f'{loss_fn.__name__}: {component_loss}')
         total_loss += weight * component_loss
-        losses[loss_fn.__name__] = weight * component_loss
+        losses[loss_fn.__name__] = (weight * component_loss).item()
 
     return total_loss, losses
 
