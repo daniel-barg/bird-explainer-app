@@ -2,6 +2,9 @@ import torch
 import torch.optim as optim
 from losses import combined_loss
 from metrics import validate_batch
+from helpers.helpers import EST5EDT
+import datetime
+import os
 
 class EarlyStopper:
     def __init__(self, patience=2, min_delta=0):
@@ -23,7 +26,7 @@ class EarlyStopper:
 
 def train_and_validate_model(model, inputs, device,\
     num_epochs=10, patience = 3, optimizer = None,\
-    save=True, save_name="bird_part_model.pth"):
+    save=True, save_prefix = "/content/drive/MyDrive/bird_explainer_data/models/", save_name = None):
     
     data = inputs['dataset_collection']
     early_stopper = EarlyStopper(patience=patience, min_delta=10)
@@ -100,10 +103,19 @@ def train_and_validate_model(model, inputs, device,\
         #     print("Early stopping")
         #     break
 
-
     # Save trained model
     if save:
-        torch.save(model.state_dict(), save_name)
+      if not save_name:
+        save_name = "bpm"
+        save_name += datetime.datetime.now(tz=EST5EDT()).strftime("_%m_%d_%H_%M")
+        save_name += f"_tr_{data.train_size}_v_{data.val_size}_te_{data.test_size}"
+        save_name += f"_epochs_{num_epochs}"
+        for loss_fn in inputs['loss_fns']:
+          abbrv = ''.join([s[0] for s in loss_fn.__name__.split("_")])
+          save_name += "_"+abbrv
+        save_name += ".pth"
+      
+      torch.save(model.state_dict(), os.path.join(save_prefix, save_name))
 
     return model, training_losses, val_losses
 
