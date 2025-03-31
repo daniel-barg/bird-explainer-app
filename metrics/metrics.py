@@ -31,8 +31,8 @@ def average_point_distance(inputs: Inputs):
 
 def visibility_metrics(inputs: Inputs):
     y_true = inputs['true_visibility'].flatten().cpu().numpy()
-    y_pred = (torch.sigmoid(inputs['pred_visibility']) > 0.5).flatten().int().cpu().numpy()  # Apply sigmoid for probabilities
-    print(y_true, y_pred)
+    y_pred = (inputs['pred_visibility'] > 0.5).flatten().cpu().numpy()  # Apply sigmoid for probabilities
+    #print(y_true, y_pred)
     precision = precision_score(y_true, y_pred)
     recall = recall_score(y_true, y_pred)
     f1 = f1_score(y_true, y_pred)
