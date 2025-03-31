@@ -29,10 +29,11 @@ def train_and_validate_model(model, inputs, device,\
     save=True, save_prefix = "/content/drive/MyDrive/bird_explainer_data/models/", save_name = None):
     
     data = inputs['dataset_collection']
-    early_stopper = EarlyStopper(patience=patience, min_delta=10)
+    early_stopper = EarlyStopper(patience=patience, min_delta=0)
     train_avg_losses = []
     val_avg_losses = []
     #for metric_fn 
+    stop_epoch = None
 
 
     optimizer = optim.Adam(model.parameters(), lr=0.001)
@@ -97,7 +98,9 @@ def train_and_validate_model(model, inputs, device,\
         print(f"Validation Metrics: {epoch_val_losses}")#{avg_val_loss:.4f}")
 
         if early_stopper.early_stop(avg_val_loss):
-            print("Early stopping")
+            print("Early stopping now")
+            stop_epoch = epoch
+            print(f"stop_epoch {stop_epoch}")
             break
 
     # Save trained model
@@ -106,7 +109,7 @@ def train_and_validate_model(model, inputs, device,\
         save_name = "bpm"
         save_name += datetime.datetime.now(tz=EST5EDT()).strftime("_%m_%d_%H_%M")
         save_name += f"_tr_{data.train_size}_v_{data.val_size}_te_{data.test_size}"
-        save_name += f"_epochs_{num_epochs}"
+        save_name += f"_epochs_{stop_epoch if stop_epoch is not None else num_epochs}"
         for loss_fn in inputs['loss_fns']:
           abbrv = ''.join([s[0] for s in loss_fn.__name__.split("_")])
           save_name += "_"+abbrv
