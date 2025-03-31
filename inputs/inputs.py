@@ -17,8 +17,8 @@ class Inputs(TypedDict, total=False):
     loss_fns: List[LossFunction]  # List of loss functions
     loss_lambdas: Optional[List[float]]  # Corresponding weights
     loss_normalizers: Optional[List[float]]
-    metrics: List[MetricFunction]
-    normalize_or_not: bool
+    metrics: Optional[List[MetricFunction]]
+    normalize_or_not: Optional[bool]
     epsilon: Optional[float]   # Optional for Sinkhorn
     n_iters: Optional[int]     # Optional for Sinkhorn
     scaling_factor: Optional[int]  # Optional for Sinkhorn
