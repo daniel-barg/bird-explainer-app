@@ -98,9 +98,8 @@ def train_and_validate_model(model, inputs, device,\
         print(f"Validation Metrics: {epoch_val_losses}")#{avg_val_loss:.4f}")
 
         if early_stopper.early_stop(avg_val_loss):
-            print("Early stopping now")
-            stop_epoch = epoch
-            print(f"stop_epoch {stop_epoch}")
+            print("Early stopping, epoch {epoch + 1}")
+            stop_epoch = f"{epoch + 1}_stopped"
             break
 
     # Save trained model
