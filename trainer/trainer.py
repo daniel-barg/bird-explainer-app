@@ -25,11 +25,11 @@ class EarlyStopper:
 
 
 def train_and_validate_model(model, inputs, device,\
-    num_epochs=10, patience = 0, optimizer = None,\
+    num_epochs=10, patience = 2, optimizer = None,\
     save=True, save_prefix = "/content/drive/MyDrive/bird_explainer_data/models/", save_name = None):
     
     data = inputs['dataset_collection']
-    early_stopper = EarlyStopper(patience=patience, min_delta=0)
+    early_stopper = EarlyStopper(patience=patience, min_delta=0.05)
     train_avg_losses = []
     val_avg_losses = []
     #for metric_fn 
