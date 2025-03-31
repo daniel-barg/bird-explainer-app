@@ -26,7 +26,7 @@ def combined_loss(inputs: Inputs):
     losses = {}
     total_loss = 0.0
     for i, loss_fn in enumerate(inputs['loss_fns']):
-        weight = inputs['loss_lambdas'][i]
+        weight = inputs['loss_lambdas'][i] * inputs['loss_normalizers'][i]
         component_loss = loss_fn(inputs)
         #losses.append(component_loss)
         #print(f'{loss_fn.__name__}: {component_loss}')

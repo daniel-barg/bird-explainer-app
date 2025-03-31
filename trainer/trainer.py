@@ -7,7 +7,7 @@ import datetime
 import os
 
 class EarlyStopper:
-    def __init__(self, patience=2, min_delta=0):
+    def __init__(self, patience=1, min_delta=0):
         self.patience = patience
         self.min_delta = min_delta
         self.counter = 0
@@ -25,14 +25,13 @@ class EarlyStopper:
 
 
 def train_and_validate_model(model, inputs, device,\
-    num_epochs=10, patience = 3, optimizer = None,\
+    num_epochs=10, patience = 0, optimizer = None,\
     save=True, save_prefix = "/content/drive/MyDrive/bird_explainer_data/models/", save_name = None):
     
     data = inputs['dataset_collection']
     early_stopper = EarlyStopper(patience=patience, min_delta=10)
-    training_losses = []
-    
-    val_losses = []
+    train_avg_losses = []
+    val_avg_losses = []
     #for metric_fn 
 
 
@@ -44,64 +43,62 @@ def train_and_validate_model(model, inputs, device,\
         # training
         model.train()
         total_train_loss = 0
-        epoch_training_losses = {}
+        epoch_train_losses = {}
+        for lfn in inputs['loss_fns']: epoch_train_losses[lfn.__name__] = 0
         #counter = 0
+
+        train_batch_size = 0
         for images, targets, visibility_mask in data.train_loader:
             images, inputs['true_coords'], inputs['true_visibility'] = images.to(device), targets.to(device), visibility_mask.to(device)
             optimizer.zero_grad()
             inputs['pred_coords'], inputs['pred_visibility'] = model(images)  # Get predictions
-            # if counter == 0:
-            #   print(f"train_true_visibility'{inputs['true_visibility']}")
-            #   print(f"train_pred_visibility'{inputs['pred_visibility']}")
-            total_loss, epoch_training_losses = combined_loss(inputs)
+            total_loss, losses = combined_loss(inputs)
+            for k in epoch_train_losses: epoch_train_losses[k] += losses[k]
+            
             #loss = loss_fn(pred_coords, targets, pred_visibility, visibility_mask)  # Compute loss
             total_loss.backward()
             optimizer.step()
             total_train_loss += total_loss.item()
+            
 
-            training_losses.append(epoch_training_losses)
+            
             #for k in training_losses: training_losses[k].append(epoch_training_losses[k])
             #counter += 1
-        # avg_train_loss = total_train_loss / len(train_dataloader)
-        # training_losses.append(avg_train_loss)
+        
+        for k in epoch_train_losses: epoch_train_losses[k] /= len(data.train_dataset)
 
-        # validation
-
-        epoch_val_losses = {}
-        model.eval()
+        avg_train_loss = total_train_loss / len(data.train_dataset)
+        train_avg_losses.append(avg_train_loss)
 
         total_val_loss = 0
+        epoch_val_losses = {}
+        for lfn in inputs['loss_fns']: epoch_val_losses[lfn.__name__] = 0
+
+        model.eval()
+
         with torch.no_grad():
           for images, targets, visibility_mask in data.val_loader:
-            images, inputs['true_coords'], inputs['true_visibility'] = images.to(device), targets.to(device), visibility_mask.to(device)
-            inputs['pred_coords'], inputs['pred_visibility'] = model(images) 
-            val_loss, epoch_val_losses = combined_loss(inputs)
-            total_val_loss += val_loss.item()
+              images, inputs['true_coords'], inputs['true_visibility'] = images.to(device), targets.to(device), visibility_mask.to(device)
+              inputs['pred_coords'], inputs['pred_visibility'] = model(images)  # Get predictions
+              total_loss, losses = combined_loss(inputs)
+              for k in epoch_val_losses: epoch_val_losses[k] += losses[k]
+            
+              total_val_loss += total_loss.item()
 
-            val_losses.append(epoch_val_losses)
+        for k in epoch_val_losses: epoch_val_losses[k] /= len(data.val_dataset)
 
-            #print(f"val_true_visibility, {inputs['true_visibility'] }")
-            #print(f"val_pred_visibility, {inputs['pred_visibility'] }")
-            #epoch_val_metrics = validate_batch(inputs)
-            #for k in val_metrics: val_metrics[k].append(epoch_val_metrics[k])
+        avg_val_loss = total_val_loss / len(data.val_dataset)
+        val_avg_losses.append(avg_val_loss)
 
-            # for images, targets, visibility_mask in inputs['val_dataloader']:
-            #     images, targets, visibility_mask = images.to(device), targets.to(device), visibility_mask.to(device)
-            #     pred_coords, pred_visibility = model(images)  # Get predictions
-            #     loss = loss_fn(pred_coords, targets, pred_visibility, visibility_mask)  # Compute loss
-            #     total_val_loss += loss.item()
-
-        # avg_val_loss = total_val_loss / len(val_dataloader)
-        # validation_losses.append(avg_val_loss)
         print(f"Epoch [{epoch + 1}/{num_epochs}]")
-        print(f"Total Training Loss: {total_train_loss}")
-        print(f"Training Losses: {epoch_training_losses}")#{avg_train_loss:.4f}")
-        print(f"Total Validation Loss: {total_val_loss}")
+        print(f"Train Loss: {avg_train_loss}")
+        print(f"Training Losses: {epoch_train_losses}")#{avg_train_loss:.4f}")
+        print(f"Validation Loss: {avg_val_loss}")
         print(f"Validation Metrics: {epoch_val_losses}")#{avg_val_loss:.4f}")
 
-        # if early_stopper.early_stop(avg_val_loss):
-        #     print("Early stopping")
-        #     break
+        if early_stopper.early_stop(avg_val_loss):
+            print("Early stopping")
+            break
 
     # Save trained model
     if save:
@@ -117,7 +114,7 @@ def train_and_validate_model(model, inputs, device,\
       
       torch.save(model.state_dict(), os.path.join(save_prefix, save_name))
 
-    return model, training_losses, val_losses
+    return model, train_avg_losses, val_avg_losses
 
 
     # epoch_val_metrics = {}
