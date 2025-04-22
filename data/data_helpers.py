@@ -130,3 +130,11 @@ def load_train_test_split(dataset_path=''):
         test_images.append(image_id)
         
   return train_images, test_images 
+
+def load_no_yolo_ids(dataset_path = ''):
+  no_yolo_ids_arr = []
+  with open(os.path.join(dataset_path, 'images_without_yolo_id.txt')) as f:
+    for line in f:
+      no_yolo_ids_arr.append(line.strip())
+
+  return no_yolo_ids_arr
