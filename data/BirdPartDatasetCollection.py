@@ -7,7 +7,7 @@ from .BirdPartDataset import BirdPartDataset
 class BirdPartDatasetCollection:
     def __init__(self, train_images, test_images, dataset_path,\
     train_size = 1000, val_size = 200, test_size = 1000, \
-    batch_size = 8, num_workers = 4):
+    batch_size = 8, num_workers = 4, yolo_prep = False):
         #train_images = [dataset_path + image_path for image_path in train_images]
         #test_images = [dataset_path + image_path for image_path in test_images]
         

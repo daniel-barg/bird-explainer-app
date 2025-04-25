@@ -8,14 +8,19 @@ from torch.utils.data import Dataset
 
 from .data_helpers import load_image_paths, load_part_annotations, load_part_names, load_train_test_split, load_bounding_box_annotations
 
+from ultralytics import YOLO
+model_yolo = YOLO("yolo11n-seg.pt")
+import cv2
+
 import os
 
 # Custom Dataset Class
 class BirdPartDataset(Dataset):
-    def __init__(self, images, dataset_path, image_folder = 'images/', transform=True, take_random_sample = True, sample_size = 1000, sample_weighted_by_class = False, img_size = 224):
+    def __init__(self, images, dataset_path, image_folder = 'images/', transform=True, take_random_sample = True, sample_size = 1000, sample_weighted_by_class = False, img_size = 224, yolo_preprop = False):
         self.image_folder = image_folder
         self.transform = transform
         self.img_size = img_size
+        self.yolo_preprop = yolo_preprop
         # # Load part locations
         # with open(annotation_file, "r") as f:
         #     self.annotations = json.load(f)
@@ -87,6 +92,44 @@ class BirdPartDataset(Dataset):
         bbox_x, bbox_y, bbox_width, bbox_height = self.bboxes[img_name]
         image = image.crop((bbox_x, bbox_y, bbox_x+bbox_width, bbox_y+bbox_height))
         #display(image)
+
+        if self.yolo_preprop:
+          # applying yolo segmentation
+          # --- Convert PIL to numpy for YOLO + OpenCV ---
+          image_rgb = np.array(image)
+
+          # --- YOLO segmentation + background effect ---
+          results = model_yolo(image_rgb)[0]
+          masks = results.masks.data.cpu().numpy()
+
+          if masks.shape[0] > 0:  # If a mask was detected
+            mask = cv2.resize(masks[0], (image_rgb.shape[1], image_rgb.shape[0]))
+            binary_mask = (mask > 0.5).astype(np.uint8)
+
+            background = image_rgb.copy()
+            if self.effect == 'blur':
+              background = cv2.GaussianBlur(background, (intensity * 2 + 1, intensity * 2 + 1), 0)
+
+            elif self.effect == 'grayscale':
+                background = cv2.cvtColor(background, cv2.COLOR_RGB2GRAY)
+                background = cv2.cvtColor(background, cv2.COLOR_GRAY2RGB)
+
+            elif self.effect == 'invert':
+                background = cv2.bitwise_not(background)
+
+            elif self.effect == 'darken':
+                background = np.clip(background * 0.3, 0, 255).astype(np.uint8)
+
+            elif self.effect == 'color_shift':
+                background[:, :, 0] = (background[:, :, 0] + self.intensity) % 255  # Shift blue channel
+                background[:, :, 1] = (background[:, :, 1] - self.intensity) % 255  # Shift green channel
+
+            bird = cv2.bitwise_and(image_rgb, image_rgb, mask=binary_mask)
+            background = cv2.bitwise_and(background, background, mask=1 - binary_mask)
+            combined = cv2.add(bird, background)
+
+            # Convert back to PIL for transforms
+            image = Image.fromarray(combined)
 
 
         # Extract part coordinates and visibility

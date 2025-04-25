@@ -115,19 +115,24 @@ def load_photographers(dataset_path=''):
   
   return photographers
 
-def load_train_test_split(dataset_path=''):
+def load_train_test_split(dataset_path='', yolo_subset = False):
   train_images = []
   test_images = []
-  
+  no_yolo_id = load_no_yolo_ids(dataset_path)
+
   with open(os.path.join(dataset_path, 'train_test_split.txt')) as f:
+
+    
     for line in f:
       pieces = line.strip().split()
       image_id = pieces[0]
       is_train = int(pieces[1])
       if is_train:
-        train_images.append(image_id)
+        if (not yolo_subset) or (yolo_subset and image_id not in no_yolo_id):
+          train_images.append(image_id)
       else:
-        test_images.append(image_id)
+        if (not yolo_subset) or (yolo_subset and image_id not in no_yolo_id):
+          test_images.append(image_id)
         
   return train_images, test_images 
 
