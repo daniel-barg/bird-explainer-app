@@ -7,16 +7,16 @@ from .BirdPartDataset import BirdPartDataset
 class BirdPartDatasetCollection:
     def __init__(self, train_images, test_images, dataset_path,\
     train_size = 1000, val_size = 200, test_size = 1000, \
-    batch_size = 8, num_workers = 4, yolo_prep = False):
+    batch_size = 8, num_workers = 4, yolo_prep = False, yolo_effect = "color_shift"):
         #train_images = [dataset_path + image_path for image_path in train_images]
         #test_images = [dataset_path + image_path for image_path in test_images]
         
         
         random.shuffle(train_images)
         random.shuffle(test_images)
-        self.train_dataset = BirdPartDataset(images = train_images[0:train_size], take_random_sample = False, dataset_path = dataset_path)
-        self.val_dataset = BirdPartDataset(images = train_images[train_size:], sample_size = val_size, dataset_path = dataset_path) 
-        self.test_dataset = BirdPartDataset(images = test_images, sample_size = test_size, dataset_path = dataset_path)
+        self.train_dataset = BirdPartDataset(images = train_images[0:train_size], take_random_sample = False, dataset_path = dataset_path, yolo_prep = yolo_prep, yolo_effect = yolo_effect)
+        self.val_dataset = BirdPartDataset(images = train_images[train_size:], sample_size = val_size, dataset_path = dataset_path, yolo_prep = yolo_prep, yolo_effect = yolo_effect) 
+        self.test_dataset = BirdPartDataset(images = test_images, sample_size = test_size, dataset_path = dataset_path, yolo_prep = yolo_prep, yolo_effect = yolo_effect)
 
         self.batch_size = batch_size
 
