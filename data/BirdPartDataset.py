@@ -135,6 +135,7 @@ class BirdPartDataset(Dataset):
 
               # Convert back to PIL for transforms
               image = Image.fromarray(combined)
+                
           else:
             print(img_path)
           
@@ -156,13 +157,24 @@ class BirdPartDataset(Dataset):
             image = transform(image)
 
         return image, part_coords, visibility_mask
-
+        
 # Transformations for images
 transform = transforms.Compose([
     transforms.ToTensor(),
     transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
     transforms.Resize((224, 224)),
 ])
+
+
+def compute_foreground_background_contrast(foreground, background):
+
+    # Compute average color for each region
+    fg_mean = foreground.mean(axis=0)
+    bg_mean = background.mean(axis=0)
+
+    # Euclidean distance between foreground and background colors
+    contrast = np.linalg.norm(fg_mean - bg_mean)
+    return contrast
 
 
 
