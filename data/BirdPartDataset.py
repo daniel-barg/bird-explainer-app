@@ -7,18 +7,28 @@ import torchvision.transforms as transforms
 from torch.utils.data import Dataset
 
 from .data_helpers import load_image_paths, load_part_annotations, load_part_names, load_train_test_split, load_bounding_box_annotations
+from .part_schema import PartSchema, load_part_schema
 
-from ultralytics import YOLO
-model_yolo = YOLO("yolo11n-seg.pt")
 import cv2
 
 import os
+
+_YOLO_SEGMENTER = None
+
+
+def _get_yolo_segmenter(weights_path="yolo11n-seg.pt"):
+    global _YOLO_SEGMENTER
+    if _YOLO_SEGMENTER is None:
+        from ultralytics import YOLO
+        _YOLO_SEGMENTER = YOLO(weights_path)
+    return _YOLO_SEGMENTER
 
 # Custom Dataset Class
 class BirdPartDataset(Dataset):
     def __init__(self, images, dataset_path, image_folder = 'images/', transform=True, take_random_sample = True, \
     sample_size = 1000, sample_weighted_by_class = False, img_size = 224, \
-    yolo_prep = False, yolo_effect = "color_shift", intensity = 20):
+    yolo_prep = False, yolo_effect = "color_shift", intensity = 20, schema = None,
+    ignore_unmapped_part_ids = False):
         self.image_folder = image_folder
         self.transform = transform
         self.img_size = img_size
@@ -38,17 +48,19 @@ class BirdPartDataset(Dataset):
             if not sample_weighted_by_class:
                 sample_image_ids = np.random.choice(images, sample_size)
 
-        self.image_paths = load_image_paths(dataset_path, path_prefix= dataset_path + image_folder)
+        self.image_paths = load_image_paths(dataset_path, path_prefix=os.path.join(dataset_path, image_folder))
         #print(self.image_paths)
 
-        image_parts = load_part_annotations(dataset_path)
+        self.schema = schema or load_part_schema(dataset_path)
+        image_parts = load_part_annotations(
+            dataset_path, schema=self.schema,
+            ignore_unmapped_part_ids=ignore_unmapped_part_ids,
+        )
 
         #print(image_parts)
 
         # Load in the part data
-        part_names = load_part_names(dataset_path)
-        part_ids = part_names.keys()
-        part_ids = list(sorted(part_ids))
+        self.part_names = list(self.schema.part_names)
 
         self.bboxes = load_bounding_box_annotations(dataset_path)
 
@@ -61,9 +73,9 @@ class BirdPartDataset(Dataset):
             # print(image_paths[image_id])
             # print(image_parts[image_id])
             parts = image_parts[image_id]
-            for part_id, part_loc in enumerate(parts):
+            for part_index, part_loc in enumerate(parts):
                 x,y,v = part_loc
-                if v == 0: image_parts_dict[part_names[part_id]] = {"coords": [0, 0], "visible": False}
+                if v == 0: image_parts_dict[self.part_names[part_index]] = {"coords": [0, 0], "visible": False}
                 else:
 
                   bbox_x, bbox_y, bbox_width, bbox_height = self.bboxes[image_id]
@@ -71,7 +83,7 @@ class BirdPartDataset(Dataset):
                   # print(f"bbox_width {bbox_width}, bbox_height {bbox_height}")
                   # print(f"x {x},y {y}")
 
-                  image_parts_dict[part_names[part_id]] = {"coords": [(x - bbox_x) * self.img_size / bbox_width,\
+                  image_parts_dict[self.part_names[part_index]] = {"coords": [(x - bbox_x) * self.img_size / bbox_width,\
                                                                       (y- bbox_y) * self.img_size / bbox_height], \
                                                           "visible": True}
                   # print(image_parts_dict[part_names[part_id]])
@@ -80,7 +92,7 @@ class BirdPartDataset(Dataset):
             self.annotations[image_id] = image_parts_dict
 
         self.image_files = list(self.annotations.keys())  # List of image filenames
-        self.part_names = list(self.annotations[self.image_files[0]].keys())  # List of bird parts
+        self.part_names = list(self.schema.part_names)
 
     def __len__(self):
         return len(self.image_files)
@@ -98,6 +110,7 @@ class BirdPartDataset(Dataset):
         #display(image)
 
         if self.yolo_prep:
+          model_yolo = _get_yolo_segmenter()
           # applying yolo segmentation
           # --- Convert PIL to numpy for YOLO + OpenCV ---
           image_rgb = np.array(image)
@@ -106,9 +119,19 @@ class BirdPartDataset(Dataset):
           results = model_yolo(image_rgb)[0]
           if results.masks is not None:
             masks = results.masks.data.cpu().numpy()
+            boxes = results.boxes
+            selected = None
+            if boxes is not None and len(boxes) == len(masks):
+              # COCO class 14 is bird. Select the highest-confidence bird mask.
+              bird_indices = [i for i, class_id in enumerate(boxes.cls.cpu().numpy()) if int(class_id) == 14]
+              if bird_indices:
+                selected = max(bird_indices, key=lambda i: float(boxes.conf[i]))
+            if selected is None and masks.shape[0] > 0:
+              # Generic fallback for cases where the detector does not label a bird.
+              selected = int(np.argmax(masks.reshape(masks.shape[0], -1).sum(axis=1)))
 
-            if masks.shape[0] > 0:  # If a mask was detected
-              mask = cv2.resize(masks[0], (image_rgb.shape[1], image_rgb.shape[0]))
+            if selected is not None:
+              mask = cv2.resize(masks[selected], (image_rgb.shape[1], image_rgb.shape[0]))
               binary_mask = (mask > 0.5).astype(np.uint8)
 
               background = image_rgb.copy()

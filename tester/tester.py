@@ -21,53 +21,69 @@ def evaluate_model(inputs, model, val_or_test, device):
 
     model.eval()
 
-    if val_or_test == 'val': 
+    if val_or_test == 'val':
       data_loader = inputs['dataset_collection'].val_loader
-      dataset_length = len(inputs['dataset_collection'].val_dataset)
-    else: 
+    elif val_or_test == 'test':
       data_loader = inputs['dataset_collection'].test_loader
-      dataset_length = len(inputs['dataset_collection'].test_dataset)
+    else:
+      raise ValueError("val_or_test must be either 'val' or 'test'")
+    total_examples = 0
     with torch.no_grad():
       for images, targets, visibility_mask in data_loader:
           images, inputs['true_coords'], inputs['true_visibility'] = images.to(device), targets.to(device), visibility_mask.to(device)
           inputs['pred_coords'], inputs['pred_visibility'] = model(images)  # Get predictions
           batch_loss, batch_losses = combined_loss(inputs)
-          for k in losses: losses[k] += batch_losses[k]
+          batch_size = images.shape[0]
+          total_examples += batch_size
+          for k in losses: losses[k] += batch_losses[k] * batch_size
         
           total_loss += batch_loss.item()
 
-    for k in losses: losses[k] /= dataset_length
-    avg_loss = total_loss / dataset_length
+    if total_examples == 0:
+        raise ValueError(f"Cannot evaluate an empty {val_or_test} data loader")
+    for k in losses: losses[k] /= total_examples
+    avg_loss = total_loss / len(data_loader)
     return avg_loss, losses
 
 
 def evaluate_batch(model, data_loader, metrics):
-    model.eval()  # Set model to eval mode
+    """Evaluate metrics over a loader yielding (images, coords, visibility)."""
+    model.eval()
+    totals = {metric.__name__: None for metric in metrics}
+    total_examples = 0
 
-    metric_scores = {}
-    for metric in metrics:
-      metric_scores[metric.__name__] = []
-
-    with torch.no_grad():  # Disable gradient calculation for evaluation
-        for batch in data_loader:
-            # Extract data from batch (assuming data loader provides batches of 8 files)
-            pred_coords = model(batch['input_images'])  # Model predictions for coords (batch_size, num_points * 2)
-            true_coords = batch['true_coords']  # Ground truth coordinates
-            pred_visibility = model(batch['visibility_logits'])  # Model predictions for visibility (batch_size, num_parts)
-            true_visibility = batch['true_visibility']  # Ground truth visibility
+    with torch.no_grad():
+        for images, true_coords, true_visibility in data_loader:
+            device = next(model.parameters()).device
+            images = images.to(device)
+            true_coords = true_coords.to(device)
+            true_visibility = true_visibility.to(device)
+            pred_coords, pred_visibility = model(images)
 
             metric_inputs = Inputs({
-              'pred_coords': pred_coords,
-              'pred_visibility': pred_visibility,
-              'true_coords': true_coords,
-              'true_visibility': true_visibility
+                'pred_coords': pred_coords,
+                'pred_visibility': pred_visibility,
+                'true_coords': true_coords,
+                'true_visibility': true_visibility,
             })
+            batch_size = images.shape[0]
+            total_examples += batch_size
+
             for metric in metrics:
-              metric_scores[metric.__name].append(metric(metric_inputs))
-            
+                result = metric(metric_inputs)
+                values = result if isinstance(result, tuple) else (result,)
+                values = torch.as_tensor(values, dtype=torch.float64)
+                if totals[metric.__name__] is None:
+                    totals[metric.__name__] = torch.zeros_like(values)
+                if totals[metric.__name__].shape != values.shape:
+                    raise ValueError(f"Metric {metric.__name__} returned inconsistent result shapes")
+                totals[metric.__name__] += values * batch_size
 
-    metric_averages = {}
+    if total_examples == 0:
+        raise ValueError("Cannot evaluate metrics on an empty data loader")
+
+    averages = {}
     for metric in metrics:
-      metric_averages[metric.__name] = torch.tensor(metric_scores[metric.__name]).mean().item()
-
-    return metric_averages
+        average = totals[metric.__name__] / total_examples
+        averages[metric.__name__] = tuple(average.tolist()) if average.ndim else average.item()
+    return averages

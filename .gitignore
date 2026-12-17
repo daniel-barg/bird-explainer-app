@@ -139,6 +139,12 @@ ENV/
 env.bak/
 venv.bak/
 
+# Local data and experiment outputs
+/datasets/
+/analyses/
+/artifacts/
+/.venv/
+
 # Spyder project settings
 .spyderproject
 .spyproject

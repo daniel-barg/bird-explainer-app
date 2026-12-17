@@ -17,9 +17,11 @@ def combined_loss(inputs: Inputs):
     Generalized combined loss function.
     Accepts a list of loss functions and their corresponding lambdas (weights).
     """
-    if 'normalize_or_not' not in inputs or inputs['normalize_or_not'] == True: ## default to normalizing
-      if 'loss_normalizers' not in inputs:
+    if 'loss_normalizers' not in inputs:
+      if inputs.get('normalize_or_not', True):
         inputs['loss_normalizers'] = [1./loss_means[loss_fn.__name__] for loss_fn in inputs['loss_fns']]
+      else:
+        inputs['loss_normalizers'] = [1.0] * len(inputs['loss_fns'])
     if 'loss_lambdas' not in inputs:
       inputs['loss_lambdas'] = [1.0] * len(inputs['loss_fns'])
     # Accumulate the total loss
@@ -45,7 +47,7 @@ def mse_for_visible_points(inputs: Inputs):
 def weighted_bce_loss(inputs: Inputs):
     alpha = inputs.get('alpha', 0.7)
     weight = inputs['true_visibility'] * alpha + (1 - inputs['true_visibility']) * (1 - alpha)
-    return F.binary_cross_entropy_with_logits(inputs['pred_visibility'], inputs['true_visibility'], weight=weight)
+    return F.binary_cross_entropy(inputs['pred_visibility'], inputs['true_visibility'], weight=weight)
 
 def huber_pointwise_loss(inputs: Inputs):
     """
